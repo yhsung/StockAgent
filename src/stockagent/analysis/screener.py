@@ -41,8 +41,8 @@ class ScreenCriteria:
     include_industries: list[str] = field(default_factory=list)
     exclude_industries: list[str] = field(default_factory=list)
 
-    # Market filter
-    markets: list[str] = field(default_factory=lambda: ["TWSE", "TPEx"])
+    # Market filter (supports both English and Chinese market names)
+    markets: list[str] = field(default_factory=lambda: ["TWSE", "TPEx", "上市", "上櫃"])
 
 
 @dataclass
@@ -81,6 +81,12 @@ class StockScreener:
         # Calculate metrics
         metrics = self.calculator.calculate_metrics(stock.code)
         if not metrics:
+            return None
+
+        # Require at least price and some financial data
+        if not metrics.current_price:
+            return None
+        if not metrics.pe_ratio and not metrics.value_score:
             return None
 
         # Check against criteria
@@ -242,49 +248,69 @@ class StockScreener:
 def get_deep_value_criteria() -> ScreenCriteria:
     """Deep value: very low valuation, high yield."""
     return ScreenCriteria(
-        max_pe_ratio=Decimal("10"),
-        max_pb_ratio=Decimal("1.0"),
-        min_dividend_yield=Decimal("0.05"),  # 5%
-        min_roe=Decimal("0.10"),
-        max_debt_to_equity=Decimal("0.5"),
-        min_value_score=Decimal("60"),
+        max_pe_ratio=Decimal("12"),
+        max_pb_ratio=Decimal("1.3"),
+        min_dividend_yield=Decimal("0.04"),  # 4%
+        min_roe=Decimal("0.08"),
+        max_debt_to_equity=None,  # Don't filter on debt for financials
+        min_current_ratio=None,
+        min_earnings_growth=None,
+        min_value_score=Decimal("40"),
     )
 
 
 def get_quality_value_criteria() -> ScreenCriteria:
     """Quality value: good profitability with reasonable valuation."""
     return ScreenCriteria(
-        max_pe_ratio=Decimal("20"),
-        max_pb_ratio=Decimal("2.0"),
-        min_dividend_yield=Decimal("0.03"),  # 3%
-        min_roe=Decimal("0.15"),
-        min_net_margin=Decimal("0.08"),  # 8%
-        max_debt_to_equity=Decimal("0.6"),
-        min_earnings_growth=Decimal("0.05"),  # 5%
-        min_value_score=Decimal("50"),
+        max_pe_ratio=Decimal("25"),
+        max_pb_ratio=Decimal("3.0"),
+        min_dividend_yield=Decimal("0.02"),  # 2%
+        min_roe=Decimal("0.12"),
+        min_net_margin=None,
+        max_debt_to_equity=None,
+        min_earnings_growth=None,
+        min_value_score=Decimal("30"),
     )
 
 
 def get_dividend_champion_criteria() -> ScreenCriteria:
     """Dividend champions: high yield, sustainable payout."""
     return ScreenCriteria(
-        max_pe_ratio=Decimal("18"),
-        min_dividend_yield=Decimal("0.05"),  # 5%
-        min_roe=Decimal("0.10"),
-        max_debt_to_equity=Decimal("0.7"),
-        min_current_ratio=Decimal("1.5"),
-        min_value_score=Decimal("45"),
+        max_pe_ratio=Decimal("20"),
+        max_pb_ratio=None,
+        min_dividend_yield=Decimal("0.04"),  # 4%
+        min_roe=Decimal("0.08"),
+        max_debt_to_equity=None,
+        min_current_ratio=None,
+        min_earnings_growth=None,
+        min_value_score=Decimal("30"),
     )
 
 
 def get_growth_at_value_criteria() -> ScreenCriteria:
     """GARP-style: growth at reasonable price."""
     return ScreenCriteria(
-        max_pe_ratio=Decimal("20"),
-        max_peg_ratio=Decimal("1.5"),
+        max_pe_ratio=Decimal("30"),
+        max_pb_ratio=None,
+        min_dividend_yield=None,
         min_roe=Decimal("0.15"),
-        min_earnings_growth=Decimal("0.10"),  # 10%
-        min_revenue_growth=Decimal("0.08"),  # 8%
-        max_debt_to_equity=Decimal("0.6"),
-        min_value_score=Decimal("40"),
+        min_earnings_growth=None,
+        min_revenue_growth=None,
+        max_debt_to_equity=None,
+        min_value_score=Decimal("25"),
     )
+
+
+def get_all_stocks_criteria() -> ScreenCriteria:
+    """Show all stocks with financial data (minimal filtering)."""
+    return ScreenCriteria(
+        max_pe_ratio=None,
+        max_pb_ratio=None,
+        min_dividend_yield=None,
+        min_roe=None,
+        max_debt_to_equity=None,
+        min_current_ratio=None,
+        min_earnings_growth=None,
+        min_value_score=Decimal("1"),
+    )
+

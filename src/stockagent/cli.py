@@ -69,12 +69,18 @@ def cmd_screen(args):
             m = result.metrics
             print(f"{i:2}. {m.stock_code} - {m.stock_name}")
             print(f"    Price: ${m.current_price or 'N/A'}")
-            print(f"    PE: {m.pe_ratio:.1f if m.pe_ratio else 'N/A'} | "
-                  f"PB: {m.pb_ratio:.2f if m.pb_ratio else 'N/A'} | "
-                  f"Yield: {m.dividend_yield*100:.1f}%" if m.dividend_yield else "N/A")
-            print(f"    ROE: {m.roe*100:.1f}%" if m.roe else "N/A", end="")
-            print(f" | D/E: {m.debt_to_equity*100:.0f}%" if m.debt_to_equity else "")
-            print(f"    Value Score: {m.value_score:.0f}/100" if m.value_score else "")
+            
+            pe_str = f"{float(m.pe_ratio):.1f}" if m.pe_ratio else "N/A"
+            pb_str = f"{float(m.pb_ratio):.2f}" if m.pb_ratio else "N/A"
+            yield_str = f"{float(m.dividend_yield)*100:.1f}%" if m.dividend_yield else "N/A"
+            print(f"    PE: {pe_str} | PB: {pb_str} | Yield: {yield_str}")
+            
+            roe_str = f"{float(m.roe)*100:.1f}%" if m.roe else "N/A"
+            de_str = f"{float(m.debt_to_equity)*100:.0f}%" if m.debt_to_equity else "N/A"
+            print(f"    ROE: {roe_str} | D/E: {de_str}")
+            
+            score_str = f"{float(m.value_score):.0f}/100" if m.value_score else "N/A"
+            print(f"    Value Score: {score_str}")
             print()
 
 

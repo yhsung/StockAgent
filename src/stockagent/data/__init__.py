@@ -12,6 +12,7 @@ from stockagent.data.models import (
     WatchListItem,
 )
 from stockagent.data.stock_fetcher import StockDataFetcher
+from stockagent.data.financial_fetcher import FinancialFetcher
 from stockagent.data.sync_service import DataSyncService, sync_stock_data
 
 __all__ = [
@@ -30,6 +31,8 @@ __all__ = [
     "WatchListItem",
     # Services
     "StockDataFetcher",
+    "FinancialFetcher",
     "DataSyncService",
     "sync_stock_data",
 ]
+

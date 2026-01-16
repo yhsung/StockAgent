@@ -6,8 +6,9 @@ from datetime import date, timedelta
 from sqlalchemy.orm import Session
 
 from stockagent.data.database import DatabaseSession, init_database
-from stockagent.data.models import Dividend, PriceHistory, Stock
+from stockagent.data.models import Dividend, FinancialStatement, PriceHistory, Stock
 from stockagent.data.stock_fetcher import StockDataFetcher
+from stockagent.data.financial_fetcher import FinancialFetcher
 
 logger = logging.getLogger(__name__)
 
@@ -18,6 +19,7 @@ class DataSyncService:
     def __init__(self, session_factory=None):
         """Initialize the sync service."""
         self.fetcher = StockDataFetcher()
+        self.financial_fetcher = FinancialFetcher()
         self.session_factory = session_factory
 
     def _get_session(self) -> Session:
@@ -128,6 +130,72 @@ class DataSyncService:
         logger.info(f"Synced dividends for {code}: {len(dividends)} fetched, {new_count} new")
         return new_count
 
+    def sync_financials(self, code: str) -> int:
+        """Sync financial statements for a stock. Returns count of new records."""
+        financials = self.financial_fetcher.fetch_financials(code)
+        new_count = 0
+
+        with DatabaseSession(self.session_factory) as session:
+            stock = session.query(Stock).filter_by(code=code).first()
+            if not stock:
+                logger.warning(f"Stock {code} not found in database")
+                return 0
+
+            for fin_data in financials:
+                existing = (
+                    session.query(FinancialStatement)
+                    .filter_by(
+                        stock_id=stock.id,
+                        year=fin_data.year,
+                        quarter=fin_data.quarter,
+                    )
+                    .first()
+                )
+                if not existing:
+                    financial = FinancialStatement(
+                        stock_id=stock.id,
+                        year=fin_data.year,
+                        quarter=fin_data.quarter,
+                        revenue=fin_data.revenue,
+                        gross_profit=fin_data.gross_profit,
+                        operating_income=fin_data.operating_income,
+                        net_income=fin_data.net_income,
+                        eps=fin_data.eps,
+                        total_assets=fin_data.total_assets,
+                        total_liabilities=fin_data.total_liabilities,
+                        total_equity=fin_data.total_equity,
+                        current_assets=fin_data.current_assets,
+                        current_liabilities=fin_data.current_liabilities,
+                        long_term_debt=fin_data.long_term_debt,
+                        shares_outstanding=fin_data.shares_outstanding,
+                        book_value_per_share=fin_data.book_value_per_share,
+                        operating_cash_flow=fin_data.operating_cash_flow,
+                        investing_cash_flow=fin_data.investing_cash_flow,
+                        financing_cash_flow=fin_data.financing_cash_flow,
+                        free_cash_flow=fin_data.free_cash_flow,
+                    )
+                    session.add(financial)
+                    new_count += 1
+                else:
+                    # Update existing record with new data
+                    existing.revenue = fin_data.revenue or existing.revenue
+                    existing.gross_profit = fin_data.gross_profit or existing.gross_profit
+                    existing.operating_income = fin_data.operating_income or existing.operating_income
+                    existing.net_income = fin_data.net_income or existing.net_income
+                    existing.eps = fin_data.eps or existing.eps
+                    existing.total_assets = fin_data.total_assets or existing.total_assets
+                    existing.total_liabilities = fin_data.total_liabilities or existing.total_liabilities
+                    existing.total_equity = fin_data.total_equity or existing.total_equity
+                    existing.current_assets = fin_data.current_assets or existing.current_assets
+                    existing.current_liabilities = fin_data.current_liabilities or existing.current_liabilities
+                    existing.shares_outstanding = fin_data.shares_outstanding or existing.shares_outstanding
+                    existing.book_value_per_share = fin_data.book_value_per_share or existing.book_value_per_share
+                    existing.operating_cash_flow = fin_data.operating_cash_flow or existing.operating_cash_flow
+                    existing.free_cash_flow = fin_data.free_cash_flow or existing.free_cash_flow
+
+        logger.info(f"Synced financials for {code}: {len(financials)} fetched, {new_count} new")
+        return new_count
+
     def sync_all_for_stock(
         self,
         code: str,
@@ -138,6 +206,7 @@ class DataSyncService:
         return {
             "prices": self.sync_prices(code, start_date, end_date),
             "dividends": self.sync_dividends(code),
+            "financials": self.sync_financials(code),
         }
 
     def sync_multiple_stocks(
@@ -180,3 +249,4 @@ def sync_stock_data(
         return service.sync_multiple_stocks(codes, start_date, end_date)
 
     return {"stock_list": "synced"}
+
